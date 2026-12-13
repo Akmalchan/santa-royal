@@ -1,0 +1,13 @@
+data/
+.env
+node_modules/
+# local backups and unused experiments
+public/game.v*.js
+public/index.v*.html
+server.v*.js
+public/models/
+public/models-demo.html
+public/troops3d.glb.js
+assets-src/
+qr-phone.png
+.DS_Store

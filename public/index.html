@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#170d22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Santa Royal</title>
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.js", "three/addons/": "/vendor/jsm/" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg1:#10183a; --bg2:#070b1f; --panel:rgba(255,255,255,.06); --line:rgba(255,255,255,.10); --gold:#ffd34d; --blue:#3b8cff; --red:#ff4d5e; --snow:#f2f6ff; --muted:#9aa6d6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; color:var(--snow); font-family:'Nunito', system-ui, sans-serif; font-weight:800;
+    background: radial-gradient(1200px 700px at 50% -10%, #23336f 0%, var(--bg1) 45%, var(--bg2) 100%); }
+  body { display:flex; align-items:center; justify-content:center; gap:22px; padding:0; overflow:hidden; }
+  #stageWrap { position:relative; overflow:hidden; }
+  #overlay.end { background:rgba(6,9,28,.55); backdrop-filter:blur(2px); justify-content:center; gap:0; }
+  .endcard { width:min(340px,90%); padding:18px 16px 16px; border-radius:26px; background:linear-gradient(180deg,#26306b,#141a3f); box-shadow:0 0 0 3px var(--ec), 0 18px 50px rgba(0,0,0,.55), 0 0 60px var(--eg); display:flex; flex-direction:column; align-items:center; gap:8px; animation:cardIn .5s cubic-bezier(.2,1.4,.4,1) both; }
+  .endcard.win { --ec:#ffd34d; --eg:rgba(255,211,77,.35); } .endcard.lose { --ec:#ff4d5e; --eg:rgba(255,77,94,.3); } .endcard.draw { --ec:#9fb3ff; --eg:rgba(159,179,255,.25); }
+  .endcard .etag { font-family:'Nunito'; font-weight:900; font-size:11px; letter-spacing:2px; color:var(--ec); opacity:.9; }
+  .endcard .etitle { font-family:'Lilita One'; font-size:52px; line-height:1; color:#fff; text-shadow:0 4px 0 rgba(0,0,0,.35), 0 0 24px var(--eg); }
+  .endcard.win .etitle { background:linear-gradient(#fff6c8,#ffd34d 55%,#f59e0b); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 4px 0 #a2560f); }
+  .endcard.lose .etitle { background:linear-gradient(#ffd0d5,#ff4d5e 60%,#b91c2c); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 4px 0 #6b0f1a); }
+  .endcard .ecrowns { display:flex; gap:10px; font-size:34px; margin:2px 0; }
+  .endcard .ecrowns span { filter:grayscale(1) brightness(.45); opacity:.6; animation:crownIn .45s cubic-bezier(.2,1.6,.4,1) both; }
+  .endcard .ecrowns span.on { filter:drop-shadow(0 0 10px rgba(255,211,77,.8)); opacity:1; }
+  .endcard .esub { font-size:13px; font-weight:800; color:#c9d3ff; }
+  .endcard .eboard { width:100%; background:rgba(255,255,255,.06); border-radius:16px; padding:10px; margin-top:4px; }
+  .endcard .ehdr { display:flex; justify-content:space-between; font-family:'Lilita One'; font-size:15px; color:#fff; margin-bottom:6px; }
+  .endcard .ehdr #rank { font-family:'Nunito'; font-weight:900; font-size:12px; color:var(--gold); }
+  .endcard #endBoard { display:flex; flex-direction:column; gap:5px; }
+  .endcard #endBoard .row { padding:6px 10px; font-size:13px; animation:rowIn .35s ease-out both; }
+  .endcard #endBoard .empty { font-size:13px; color:#aab4e6; padding:6px; }
+  .endcard button { margin-top:6px; }
+  @keyframes cardIn { from { transform:translateY(40px) scale(.85); opacity:0; } }
+  @keyframes crownIn { from { transform:scale(0) rotate(-30deg); } }
+  @keyframes rowIn { from { transform:translateX(-14px); opacity:0; } }
+  #overlay.end .endsub { font-size:14px; color:#dfe6ff; }
+  .vlog { max-height:55vh; overflow:auto; text-align:left; }
+  canvas#game { display:block; touch-action:none; }
+  .side { display:none !important; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:16px; backdrop-filter:blur(10px); }
+  h1 { font-family:'Lilita One'; font-weight:400; font-size:26px; margin:0; color:var(--gold); text-shadow:0 3px 0 #b5531b; }
+  h2 { font-size:12px; margin:4px 0 12px; color:var(--muted); font-weight:800; }
+  .team { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .bot { display:flex; align-items:center; gap:10px; padding:8px; border-radius:14px; background:rgba(0,0,0,.18); }
+  .bot.ally { box-shadow:inset 0 0 0 1px rgba(59,140,255,.45); } .bot.enemy { box-shadow:inset 0 0 0 1px rgba(255,77,94,.45); }
+  .pf { font-size:26px; width:38px; height:38px; display:flex; align-items:center; justify-content:center; border-radius:12px; background:rgba(255,255,255,.08); }
+  .bot > div:last-child { flex:1; min-width:0; }
+  .bot .name { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar { height:8px; border-radius:6px; background:rgba(0,0,0,.4); margin-top:6px; overflow:hidden; }
+  .bar > i { display:block; height:100%; width:0%; border-radius:6px; background:linear-gradient(90deg,#c23bd4,#ff7ad9); transition:width .2s; }
+  .ai { font-size:11px; color:var(--muted); margin-top:10px; }
+  .stat { font-size:13px; display:flex; justify-content:space-between; align-items:center; margin:6px 0; color:#cfd6ff; }
+  .stat b { font-family:'Lilita One'; font-weight:400; font-size:20px; color:var(--gold); }
+  .log { font-size:12px; line-height:1.45; max-height:420px; overflow:auto; font-weight:700; }
+  .log div { padding:9px 11px; margin-bottom:8px; border-radius:12px; background:rgba(0,0,0,.25); border-left:4px solid #666; }
+  .log .ok { border-color:#38d26b; } .log .no { border-color:var(--red); } .log .wait { border-color:var(--gold); }
+  .bubble { position:absolute; max-width:210px; font-size:12px; line-height:1.35; padding:8px 11px; background:#fff; color:#1b1b2e; border-radius:14px; pointer-events:none; transition:opacity .4s; z-index:5; box-shadow:0 6px 18px rgba(0,0,0,.3); font-weight:800; }
+  .bubble b { display:block; font-family:'Lilita One'; font-weight:400; font-size:12px; letter-spacing:.5px; }
+  .bubble .grokTag { font-style:normal; font-family:'Nunito'; font-weight:900; font-size:9px; margin-left:6px; padding:1px 6px; border-radius:8px; background:#111; color:#fff; vertical-align:2px; }
+  .bubble.enemy b { color:#d23a48; } .bubble.santa b { color:#2f6fe0; }
+  @property --pa { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+  @keyframes prism { to { --pa:360deg; } }
+  .bubble, .bubble.enemy, .bubble.santa { border:2.5px solid transparent; background:linear-gradient(#fff,#fff) padding-box, conic-gradient(from var(--pa), #ff5f6d, #ffc371, #fff36b, #6bff9e, #5cc8ff, #9b7bff, #ff6bd6, #ff5f6d) border-box; animation:prism 4s linear infinite; box-shadow:0 3px 0 rgba(15,20,45,.3), 0 8px 18px rgba(0,0,0,.28); }
+  #banner { position:absolute; left:50%; top:calc(var(--topbar, 7%) + 10px); transform:translate(-50%,-8px) scale(.9); opacity:0; color:#fff; padding:5px 13px; border-radius:999px;
+    font-family:'Lilita One'; font-size:13px; letter-spacing:.3px; text-align:center; z-index:8; transition:all .28s cubic-bezier(.2,1.6,.4,1); pointer-events:none; white-space:nowrap;
+    background:rgba(217,47,69,.92); box-shadow:0 4px 14px rgba(0,0,0,.3); text-shadow:0 1px 0 rgba(0,0,0,.3); }
+  #banner.show { opacity:1; transform:translate(-50%,0) scale(1); }
+  #banner.good { background:rgba(33,166,83,.92); }
+  #modal { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(5,8,25,.55); backdrop-filter:blur(3px); z-index:10; }
+  #modal.show { display:flex; }
+  .op { width:300px; max-width:90%; background:#fff; color:#1a1a2e; border-radius:18px; padding:18px; font-family:-apple-system, system-ui, sans-serif; box-shadow:0 20px 50px rgba(0,0,0,.45); }
+  .op .hdr { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; margin-bottom:10px; }
+  .op .hdr .lock { width:30px; height:30px; border-radius:50%; background:#0572ec; color:#fff; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .op p { font-size:14px; margin:6px 0; line-height:1.4; font-weight:500; }
+  .op code { background:#eef3fd; padding:3px 6px; border-radius:6px; font-size:12px; word-break:break-all; }
+  .op .btns { display:flex; gap:10px; margin-top:14px; }
+  .op button { flex:1; padding:11px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; border:0; }
+  .op .yes { background:#0572ec; color:#fff; } .op .no { background:#eef3fd; color:#0572ec; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:9; text-align:center; gap:14px; padding:24px;
+    background:radial-gradient(circle at 50% 35%, rgba(36,54,128,.9), rgba(6,9,28,.97)); }
+  #overlay .logo { font-size:56px; line-height:1; filter:drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+  #overlay .title { font-family:'Lilita One'; font-size:46px; line-height:.95; color:var(--gold); text-shadow:0 5px 0 #b5531b, 0 12px 24px rgba(0,0,0,.5); }
+  #overlay .vs { font-size:14px; color:#dfe6ff; line-height:1.6; }
+  #overlay .vs .a { color:#8fb9ff; } #overlay .vs .e { color:#ff9aa4; }
+  #overlay .sub { font-size:13px; line-height:1.5; max-width:300px; color:#c4cdf5; font-weight:700; }
+  #overlay button { font-family:'Lilita One'; font-size:24px; padding:14px 40px; color:#fff; border:0; border-radius:18px; cursor:pointer;
+    background:linear-gradient(#ffd34d,#f59e0b); text-shadow:0 2px 0 rgba(0,0,0,.25); box-shadow:0 7px 0 #b45309, 0 14px 28px rgba(0,0,0,.4); }
+  #overlay button:active { transform:translateY(4px); box-shadow:0 3px 0 #b45309; }
+  /* name entry, menu, leaderboard */
+  #overlay input { font-family:'Nunito'; font-weight:900; font-size:18px; text-align:center; width:240px; padding:12px 14px; border-radius:14px; border:2px solid rgba(255,255,255,.18); background:rgba(255,255,255,.08); color:#fff; outline:none; }
+  #overlay input:focus { border-color:var(--gold); background:rgba(255,255,255,.14); }
+  #overlay input.bad { animation:shake .35s; border-color:var(--red); }
+  @keyframes shake { 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+  .ghost { font-family:'Lilita One' !important; font-size:17px !important; padding:10px 22px !important; background:rgba(255,255,255,.1) !important; box-shadow:none !important; color:#fff; border:0; border-radius:14px; cursor:pointer; }
+  .sheet { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(5,8,25,.6); backdrop-filter:blur(4px); z-index:11; }
+  .sheet.show { display:flex; }
+  .panel { width:290px; max-width:88%; max-height:86%; display:flex; flex-direction:column; gap:10px; padding:20px; border-radius:22px; background:linear-gradient(#24346e,#131c42); box-shadow:0 24px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); text-align:center; }
+  .panel .ptitle { font-family:'Lilita One'; font-size:28px; color:var(--gold); text-shadow:0 3px 0 #b5531b; margin-bottom:4px; }
+  .panel button { font-family:'Lilita One'; font-size:20px; padding:12px; color:#fff; border:0; border-radius:14px; cursor:pointer; background:linear-gradient(#5aa8ff,#2b63d9); box-shadow:0 5px 0 #1c3f8f; }
+  .panel button.danger { color:#ff9aa4 !important; }
+  #boardList { overflow:auto; display:flex; flex-direction:column; gap:6px; min-height:60px; }
+  .row { display:grid; grid-template-columns:34px 1fr auto auto; gap:8px; align-items:center; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.07); font-size:14px; text-align:left; }
+  .row.me { background:rgba(255,211,77,.18); box-shadow:inset 0 0 0 1px rgba(255,211,77,.6); }
+  .row .rk { font-family:'Lilita One'; font-size:16px; text-align:center; }
+  .row .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .w { color:#8fe3a8; } .row .c { color:var(--gold); }
+  .empty { color:var(--muted); font-size:13px; padding:14px; }
+  .result { font-size:15px; color:#dfe6ff; }
+  .result b { color:var(--gold); }
+  @media (max-width: 900px) {
+    html,body { height:100%; overflow:hidden; overscroll-behavior:none; background:#170d22; }
+    body { padding:0; gap:0; height:100dvh; }
+    .side { width:100%; max-width:480px; }
+    .side { display:none !important; }
+    .side.left .card { padding:8px; border-radius:14px; }
+    .side.left h1, .side.left h2, .side.left .ai, .stats { display:none !important; }
+    .team { grid-template-columns:repeat(4,1fr); gap:6px; }
+    .bot { flex-direction:column; gap:3px; padding:5px; text-align:center; }
+    .pf { width:28px; height:28px; font-size:20px; }
+    .bot .name { font-size:9px; }
+    .bot > div:last-child { width:100%; }
+    .bar { height:5px; margin-top:3px; }
+    #stageWrap { border-radius:0; box-shadow:none; }
+    .bubble { font-size:10px; max-width:160px; padding:6px 8px; }
+    #banner { font-size:12px; }
+  }
+</style>
+</head>
+<body>
+  <div class="side left">
+    <div class="card">
+      <h1>Santa Royal</h1>
+      <h2>You + Santa-AI vs Grinch-AI + Krampus-AI</h2>
+      <div class="team">
+        <div class="bot ally"><div class="pf">🧝</div><div><div class="name">YOU</div><div class="bar"><i id="mana-you"></i></div></div></div>
+        <div class="bot ally"><div class="pf">🎅</div><div><div class="name">SANTA-AI</div><div class="bar"><i id="mana-santa"></i></div></div></div>
+        <div class="bot enemy"><div class="pf">🤢</div><div><div class="name">GRINCH-AI</div><div class="bar"><i id="mana-grinch"></i></div></div></div>
+        <div class="bot enemy"><div class="pf">👹</div><div><div class="name">KRAMPUS-AI</div><div class="bar"><i id="mana-krampus"></i></div></div></div>
+      </div>
+      <div class="ai" id="aiStatus">AI: …</div>
+    </div>
+    <div class="card stats">
+      <div class="stat"><span>🕵️ Grinch hacks</span><b id="hacks">0</b></div>
+      <div class="stat"><span>🔑 Keys stolen</span><b id="stolen">0</b></div>
+      <div class="stat"><span>🛷 Sleigh strikes</span><b id="strikes">0</b></div>
+    </div>
+  </div>
+
+  <div id="stageWrap">
+    <canvas id="game"></canvas>
+    <div id="banner"></div>
+    <div id="modal">
+      <div class="op">
+        <div class="hdr"><span class="lock">🔑</span>1Password</div>
+        <p><b>Santa-AI</b> is requesting access to:</p>
+        <p><code id="keyRef">op://WorkshopWars/SleighStrike</code></p>
+        <p>Approve to launch <b>Sleigh Strike</b>. The AI never sees the key.</p>
+        <div class="btns"><button class="no" id="deny">Deny</button><button class="yes" id="approve">Approve</button></div>
+      </div>
+    </div>
+    <div id="overlay"></div>
+    <div id="menu" class="sheet"><div class="panel">
+      <div class="ptitle">Paused</div>
+      <button id="resume">Resume</button>
+      <button class="ghost" id="menuBoard">🏆 Leaderboard</button>
+      <button class="ghost" id="menuVault">🔐 1Password vault log</button>
+      <button class="ghost" id="fs">⛶ Full screen: off</button>
+      <button class="ghost" id="sound">🔊 Sound: on</button>
+      <button class="ghost danger" id="quit">Quit match</button>
+    </div></div>
+    <div id="board" class="sheet"><div class="panel">
+      <div class="ptitle">🏆 Leaderboard</div>
+      <div id="boardList"></div>
+      <button id="closeBoard">Close</button>
+    </div></div>
+    <div id="vault" class="sheet"><div class="panel">
+      <div class="ptitle">🔐 1Password vault log</div>
+      <div class="sub" style="font-size:12px;opacity:.75">Secrets never enter an AI's memory</div>
+      <div class="log vlog" id="log"></div>
+      <button id="closeVault">Close</button>
+    </div></div>
+  </div>
+
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
